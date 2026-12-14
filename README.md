@@ -170,3 +170,7 @@ To run the regression tests:
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## License
+
+mtRNAfind is released under the MIT License. See [LICENSE](LICENSE) for details. The bundled example data are subject to their original source terms; see [DATA_PROVENANCE.md](examples/sgnex_a549/DATA_PROVENANCE.md).
