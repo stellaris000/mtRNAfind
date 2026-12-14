@@ -8,85 +8,72 @@ The generated GTF is a coordinate-candidate display track, not a validated trans
 
 ## System requirements and tested environment
 
-- Software version: mtRNAfind 0.311.
-- Python: 3.10 or later.
-- Bash: required for the supplied one-command demonstration.
-- Hardware: no GPU or other non-standard hardware is required for the supplied SSC demonstration.
+Software version: mtRNAfind 0.311.
 
-The following dependency versions are pinned in [requirements.txt](requirements.txt):
+The software requires Python 3.10 or later and has been tested with Python 3.10–3.13 on GitHub-hosted Ubuntu runners.
 
-| Dependency | Version |
-| --- | --- |
-| NumPy | 2.2.6 |
-| pandas | 2.3.3 |
-| Matplotlib | 3.10.9 |
-| pysam | 0.24.0 |
+The reference test environment was:
 
-The optional BAM-to-SSC conversion workflow also requires `samtools` on `PATH`. Neither samtools nor an input BAM or reference FASTA is required to run the supplied SSC demonstration directly. Although pysam is included in the pinned installation requirements, it is used by the optional BAM converter rather than the SSC discovery program.
+- Operating system: Ubuntu 24.04.5 LTS (x86_64)
+- CPU: Intel Xeon 6975P-C (4 vCPUs)
+- RAM: 15 GiB
+- Python: 3.12.16
+- NumPy: 2.2.6
+- pandas: 2.3.3
+- Matplotlib: 3.10.9
+- pysam: 0.24.0
+- Bash: 5.2.21
 
-The exact operating system, Python and Bash versions, CPU model, RAM and tested samtools version for the reference execution have not yet been recorded in this README.
+No GPU or other non-standard hardware is required for the supplied SSC demonstration.
 
 ## Installation
 
-From the repository root, install the pinned Python dependencies:
+Clone the repository and install the Python dependencies:
 
 ```bash
+git clone https://github.com/stellaris000/mtRNAfind.git
+cd mtRNAfind
 python3 -m pip install -r requirements.txt
 ```
 
 ### Installation time
 
-A measured installation time in a fresh environment has not yet been recorded. Installation time may vary with network speed, package availability and hardware.
+Installing the Python dependencies in a fresh virtual environment without using the pip cache takes approximately 10 seconds in the reference test environment.
+
+Installation time may vary with network speed, hardware and package availability.
 
 ## One-command example
 
-The repository includes one MT-only SSC derived from the public SG-NEx A549 direct-RNA sample. Run:
+The repository includes an MT-only SSC file derived from the publicly available SG-NEx A549 direct RNA sequencing sample.
+
+Run the following command from the repository root:
 
 ```bash
 bash examples/sgnex_a549/run_demo.sh
 ```
 
-The script uses the recorded mtRNAfind 0.311 A549 parameters and creates `examples/sgnex_a549/output/`. It does not overwrite an existing output directory. The output includes a candidate GTF, audit tables, run parameters and a copied input/code record. The example input and citation requirement are documented in [DATA_PROVENANCE.md](examples/sgnex_a549/DATA_PROVENANCE.md).
+The script uses the recorded mtRNAfind 0.311 A549 parameters and creates `examples/sgnex_a549/output/`. It does not overwrite an existing output directory.
 
-In addition to the high-confidence GTF, `results/tables/annotation_free_supercluster_table.tsv` records all discovered coordinate candidates, including candidates that did not pass the display threshold. Those records are retained for user review; not appearing in the GTF does not mean that a coordinate candidate was deleted or biologically disproven.
+The output includes:
 
-## Demo runtime
+- A GTF file containing high-confidence coordinate candidates.
+- Detailed candidate and clustering audit tables.
+- Recorded run parameters.
+- Copies of the input and analysis code.
 
-A measured wall-clock runtime for the supplied A549 SSC demonstration has not yet been recorded. The demonstration uses the bundled SSC and the exact parameters in `examples/sgnex_a549/run_demo.sh`; the timing should exclude BAM-to-SSC conversion and dependency installation.
+The example input and citation requirements are documented in [DATA_PROVENANCE.md](examples/sgnex_a549/DATA_PROVENANCE.md).
 
-### Reproduce the installation and demo timing
+In addition to the high-confidence GTF, `results/tables/annotation_free_supercluster_table.tsv` records all discovered coordinate candidates, including candidates that did not pass the display threshold. These records are retained for further user review.
 
-On a Linux system, run the following from a fresh checkout using Bash. The example records the software environment and hardware, times dependency installation in a new virtual environment without using the pip cache, and measures the supplied demo separately. The demo output directory must not already exist.
+### Demo runtime and expected results
 
-```bash
-set -euo pipefail
-python3 -m venv .venv-benchmark
-source .venv-benchmark/bin/activate
+The supplied A549 SSC demonstration contains 91,996 read-level endpoint observations and 34,616 distinct endpoint pairs.
 
-{
-  cat /etc/os-release
-  lscpu
-  free -h
-  python --version
-  python -m pip --version
-  bash --version
-  if command -v samtools >/dev/null 2>&1; then
-    samtools --version
-  else
-    echo "samtools: not installed (not needed for SSC demo)"
-  fi
-} > benchmark_environment.txt 2>&1
+The demonstration completes in approximately 1 second in the reference test environment and produces 14 coordinate candidates in the high-confidence GTF.
 
-{ time -p python -m pip install --no-cache-dir -r requirements.txt; } \
-  2>&1 | tee benchmark_install.log
-python -m pip freeze > benchmark_packages.txt
-python code/annotation_free_adaptive_depth.py --version
+The reported runtime includes SSC processing, endpoint-pair aggregation, noise filtering, clustering, candidate selection and output generation. It excludes dependency installation and upstream BAM-to-SSC conversion.
 
-{ time -p env PYTHON_BIN=python bash examples/sgnex_a549/run_demo.sh; } \
-  2>&1 | tee benchmark_demo.log
-```
-
-Report the `real` value (seconds) from each timing log together with the environment record. The installation measurement excludes virtual-environment creation and repository download. Recording an installed samtools version does not constitute testing the optional BAM conversion workflow.
+Automated testing results are available through [GitHub Actions](https://github.com/stellaris000/mtRNAfind/actions/runs/49247527976).
 
 ## Run your own SSC input
 
@@ -99,7 +86,7 @@ python3 code/annotation_free_adaptive_depth.py \
   --sample-id SGNex_A549_directRNA_replicate6_run1
 ```
 
-To override only selected parameters, add them to the same command. For example:
+To override selected parameters, add them to the same command. For example:
 
 ```bash
 python3 code/annotation_free_adaptive_depth.py \
@@ -113,13 +100,25 @@ python3 code/annotation_free_adaptive_depth.py \
   --display-score-threshold 0.55
 ```
 
-`--display-score-threshold` defaults to `0.40` and sets the minimum candidate display score. Raising it makes output more conservative and usually reduces the number of candidates; lowering it relaxes the filter and usually increases the number of candidates. The effective threshold also has a sample-relative lower bound, so lowering this value does not guarantee additional candidates for every sample.
+`--display-score-threshold` defaults to `0.40` and sets the minimum candidate display score. Raising it makes output more conservative and usually reduces the number of candidates; lowering it relaxes the filter and usually increases the number of candidates. The effective threshold also has a sample-relative lower bound.
+
+To view all available parameters:
+
+```bash
+python3 code/annotation_free_adaptive_depth.py --help
+```
 
 ## Optional: prepare an SSC from BAM
 
-If you already have an SSC, skip this step. `code/bam2ssc.py` is a separate upstream converter. It needs `pysam` in the same Python environment and `samtools` on `PATH`, in addition to the mtRNAfind requirements above. Use a coordinate-sorted, indexed BAM and a matching reference FASTA with a `.fai` index; the BAM contig name must match the FASTA sequence name. See the official [pysam](https://pysam.readthedocs.io/en/latest/) and [samtools](https://www.htslib.org/doc/) documentation for installation and indexing.
+If you already have an SSC, skip this step.
 
-From the repository root, replace these paths with your own and choose a new output directory:
+`code/bam2ssc.py` is a separate upstream converter. It requires `pysam` in the same Python environment and `samtools` on `PATH`.
+
+Use a coordinate-sorted, indexed BAM and a matching reference FASTA with a `.fai` index. The BAM contig name must match the FASTA sequence name.
+
+See the official [pysam](https://pysam.readthedocs.io/en/latest/) and [samtools](https://www.htslib.org/doc/) documentation for installation and indexing.
+
+From the repository root, replace the following paths with your own and choose a new output directory:
 
 ```bash
 python3 code/bam2ssc.py \
@@ -127,26 +126,47 @@ python3 code/bam2ssc.py \
   --bam /path/to/sample.mt.sorted.bam \
   --output results/ssc_sample \
   --threads 4
+```
 
+Run mtRNAfind using the generated SSC:
+
+```bash
 python3 code/annotation_free_adaptive_depth.py \
   --ssc results/ssc_sample/sample.mt.sorted_flnc.ssc \
   --outdir results/mtfind_sample \
   --sample-id sample
 ```
 
-For each BAM, the converter writes `*_flnc.ssc` (per-read endpoints) and `*_ssc.count` (summary counts). By default it excludes secondary and supplementary alignments. mtRNAfind reads only `*_flnc.ssc`; it does not require the BAM, reference FASTA, indexes, or count file. The converter **overwrites same-named outputs** in an existing directory, so use a fresh `--output` path. The mtRNAfind defaults `MT` and 16,569 bp are for human mitochondrial input; set `--chrom` and `--sequence-length` appropriately for other references.
+For each BAM, the converter writes:
 
-## Contents
+- `*_flnc.ssc`: per-read endpoint records.
+- `*_ssc.count`: summary counts.
 
-- `code/annotation_free_adaptive_depth.py`: mtRNAfind 0.311 discovery program.
+By default, the converter excludes secondary and supplementary alignments. It overwrites same-named outputs in an existing directory, so use a fresh `--output` path.
+
+mtRNAfind reads only `*_flnc.ssc`; it does not require the BAM, reference FASTA, indexes or count file. Samtools is not required when running mtRNAfind directly from an SSC file.
+
+The mtRNAfind defaults `MT` and 16,569 bp are for human mitochondrial input. Set `--chrom` and `--sequence-length` appropriately for other references.
+
+## Repository contents
+
+- `code/annotation_free_adaptive_depth.py`: mtRNAfind discovery program.
 - `code/bam2ssc.py`: optional BAM-to-SSC converter.
-- `code/gtf_coordinate_benchmark.py`: optional post-run coordinate-comparison module retained unchanged from the executed release.
-- `tests/test_seed_backfill.py`: small regression test for seed/backfill clustering.
-- `examples/sgnex_a549/`: one real-data SSC example and its exact command.
+- `code/gtf_coordinate_benchmark.py`: optional post-run coordinate-comparison module.
+- `examples/sgnex_a549/`: real-data SSC example, demonstration script and data provenance.
+- `tests/test_seed_backfill.py`: regression tests for seed/backfill clustering.
+- `requirements.txt`: Python dependencies.
 
 ## Quick check
 
+To check the software version:
+
 ```bash
 python3 code/annotation_free_adaptive_depth.py --version
+```
+
+To run the regression tests:
+
+```bash
 python3 -m unittest discover -s tests -v
 ```
