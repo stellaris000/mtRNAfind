@@ -6,13 +6,37 @@ mtRNAfind 根据长读长 RNA 测序中同一条 read 的 5′ 和 3′ 端点�
 
 English version: [README.md](README.md).
 
+## 系统要求与测试环境
+
+- 软件版本：mtRNAfind 0.311。
+- Python：3.10 或更高版本。
+- Bash：运行随附的一键示例时需要。
+- 硬件：运行随附 SSC 示例无需 GPU 或其他非标准硬件。
+
+[requirements.txt](requirements.txt) 固定了以下依赖版本：
+
+| 依赖 | 版本 |
+| --- | --- |
+| NumPy | 2.2.6 |
+| pandas | 2.3.3 |
+| Matplotlib | 3.10.9 |
+| pysam | 0.24.0 |
+
+可选的 BAM 转 SSC 流程还需要将 `samtools` 加入 `PATH`。直接运行随附 SSC 示例无需 samtools、BAM 或参考 FASTA。pysam 虽列于固定安装依赖中，但由可选 BAM 转换程序使用，SSC 候选发现主程序不需要它。
+
+参考运行的具体操作系统、Python 和 Bash 版本、CPU 型号、内存及实测 samtools 版本尚未记录于本 README。
+
 ## 安装
 
-需要 Python 3.10 或更高版本。
+在仓库根目录安装固定版本的 Python 依赖：
 
 ```bash
 python3 -m pip install -r requirements.txt
 ```
+
+### 安装耗时
+
+尚未记录全新环境中的实测安装耗时。安装时间会受网络速度、软件包可用性和硬件影响。
 
 ## 一键示例
 
@@ -25,6 +49,44 @@ bash examples/sgnex_a549/run_demo.sh
 脚本复用 mtRNAfind 0.311 对该 A549 输入已记录的参数，并在 `examples/sgnex_a549/output/` 生成结果；若该目录已存在，脚本会拒绝覆盖。输出包括候选 GTF、审计表、运行参数和输入/代码副本。输入来源和引用要求见 [DATA_PROVENANCE_zh.md](examples/sgnex_a549/DATA_PROVENANCE_zh.md)。
 
 除高置信度 GTF 外，`results/tables/annotation_free_supercluster_table.tsv` 还记录全部发现的坐标候选，包括未通过展示阈值的候选。这些记录会保留供使用者复核；未出现在 GTF 中不表示该坐标候选被删除，或在生物学上已被否定。
+
+## 示例运行耗时
+
+尚未记录随附 A549 SSC 示例的实测墙钟耗时（实际经过时间）。示例使用仓库自带的 SSC 和 `examples/sgnex_a549/run_demo.sh` 中的准确参数；计时不包括 BAM 转 SSC 和依赖安装。
+
+### 复现实测环境与耗时
+
+在 Linux 系统上，使用 Bash 从新克隆的仓库根目录执行以下命令。命令记录软件环境和硬件，在全新虚拟环境中禁用 pip 缓存安装依赖，并单独计时运行示例。示例输出目录必须尚不存在。
+
+```bash
+set -euo pipefail
+python3 -m venv .venv-benchmark
+source .venv-benchmark/bin/activate
+
+{
+  cat /etc/os-release
+  lscpu
+  free -h
+  python --version
+  python -m pip --version
+  bash --version
+  if command -v samtools >/dev/null 2>&1; then
+    samtools --version
+  else
+    echo "samtools: not installed (not needed for SSC demo)"
+  fi
+} > benchmark_environment.txt 2>&1
+
+{ time -p python -m pip install --no-cache-dir -r requirements.txt; } \
+  2>&1 | tee benchmark_install.log
+python -m pip freeze > benchmark_packages.txt
+python code/annotation_free_adaptive_depth.py --version
+
+{ time -p env PYTHON_BIN=python bash examples/sgnex_a549/run_demo.sh; } \
+  2>&1 | tee benchmark_demo.log
+```
+
+分别报告两个计时日志中 `real` 的秒数及环境记录。安装计时不包含创建虚拟环境或下载仓库的时间。仅记录已安装的 samtools 版本不等同于验证可选 BAM 转换流程。
 
 ## 运行自己的 SSC 输入
 
