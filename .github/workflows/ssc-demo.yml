@@ -1,0 +1,89 @@
+name: SSC demo reproducibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ssc-demo.yml'
+      - 'code/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - 'examples/sgnex_a549/**'
+
+permissions:
+  contents: read
+
+jobs:
+  ssc-demo:
+    name: SSC demo (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13']
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Record environment
+        run: |
+          mkdir -p benchmark
+          python -m venv .venv-benchmark
+          source .venv-benchmark/bin/activate
+          {
+            git rev-parse HEAD
+            cat /etc/os-release
+            uname -m
+            lscpu
+            free -h
+            python --version
+            python -m pip --version
+            bash --version
+          } 2>&1 | tee benchmark/environment.txt
+      - name: Install pinned dependencies (uncached)
+        run: |
+          source .venv-benchmark/bin/activate
+          { time -p python -m pip install --no-cache-dir -r requirements.txt; } 2>&1 | tee benchmark/install.log
+          python -m pip freeze | tee benchmark/packages.txt
+          python -m pip check
+          python code/annotation_free_adaptive_depth.py --version
+      - name: Run and time supplied SSC demo
+        run: |
+          source .venv-benchmark/bin/activate
+          { time -p env PYTHON_BIN=python bash examples/sgnex_a549/run_demo.sh; } 2>&1 | tee benchmark/demo.log
+          find examples/sgnex_a549/output -type f | sort | tee benchmark/output-files.txt
+          test -s examples/sgnex_a549/output/results/tables/annotation_free_supercluster_table.tsv
+      - name: Run regression tests
+        run: |
+          source .venv-benchmark/bin/activate
+          python -m unittest discover -s tests -v 2>&1 | tee benchmark/tests.log
+      - name: Publish measurement summary
+        if: always()
+        run: |
+          {
+            echo '## SSC demo reproducibility'
+            echo ''
+            echo 'Timings below are wall-clock seconds (real), excluding checkout, environment creation and BAM conversion.'
+            echo ''
+            for f in benchmark/install.log benchmark/demo.log; do
+              if test -f "$f"; then
+                echo "### $f"
+                grep -E '^real [0-9]+' "$f" || true
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload reproducibility logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ssc-demo-python-${{ matrix.python }}
+          path: benchmark/
+          if-no-files-found: warn
+          retention-days: 30
