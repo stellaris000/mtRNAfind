@@ -170,3 +170,7 @@ python3 code/annotation_free_adaptive_depth.py --version
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## 开源许可证
+
+mtRNAfind 采用 MIT 开源许可证发布，详见 [LICENSE](LICENSE)。随附示例数据遵循原始数据来源的使用条款，详见 [DATA_PROVENANCE_zh.md](examples/sgnex_a549/DATA_PROVENANCE_zh.md)。
